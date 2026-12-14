@@ -211,6 +211,10 @@ export default function Home() {
                 za odgovor na upit i povezanu komunikaciju. Pri otvaranju Facebook poveznice
                 primjenjuje se Metina politika privatnosti.
               </p>
+              <p>
+                Ako se javite putem WhatsAppa, broj pošiljatelja i sadržaj tekstualne poruke obrađuju
+                se za slanje automatskog odgovora putem usluge Meta WhatsApp Cloud API.
+              </p>
               <p>Za pitanja o privatnosti pišite na <a href={`mailto:${email}`}>{email}</a>.</p>
             </div>
           </section>

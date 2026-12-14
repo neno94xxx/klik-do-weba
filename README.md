@@ -1,6 +1,6 @@
 # Klik do weba
 
-Statična jednostranična web-stranica za samostalni projekt Nedjeljka Miloslavića. Izrađena je uz Next.js, TypeScript, Tailwind CSS i Lucide. Slike i font poslužuju se iz samog projekta, a kontaktne poveznice koriste e-poštu, telefon i Facebook.
+Jednostranična web-stranica za samostalni projekt Nedjeljka Miloslavića. Izrađena je uz Next.js, TypeScript, Tailwind CSS i Lucide. Next.js App Router poslužuje stranicu i serversku rutu za WhatsApp Cloud API webhook.
 
 ## Lokalno pokretanje
 
@@ -11,16 +11,31 @@ npm ci
 npm run dev
 ```
 
-Otvorite [http://localhost:3000](http://localhost:3000). `npm run typecheck` provjerava TypeScript, a `npm run build` izrađuje produkcijsku verziju u mapi `out`. Za lokalni pregled gotovog izvoza pokrenite `npx --yes serve out` nakon builda.
+Otvorite [http://localhost:3000](http://localhost:3000). `npm run typecheck` provjerava TypeScript. Za lokalni pregled produkcijske verzije pokrenite `npm run build` pa `npm start`.
 
 ## Objava na Vercelu
 
 1. Pošaljite sadržaj projekta u Git repozitorij i u Vercelu odaberite **Add New → Project** pa uvezite repozitorij.
-2. Ostavite **Framework Preset** na **Next.js**, korijensku mapu na korijenu projekta i zadržite zadane postavke za build i izlaznu mapu. Projekt je konfiguriran za statički izvoz.
-3. Vercelova varijabla `VERCEL_PROJECT_PRODUCTION_URL` služi za kanonski URL i Open Graph. Ako želite izričito odrediti javnu adresu, postavite `SITE_URL` na puni HTTPS URL i ponovno pokrenite build. Ta je postavka korisna i ako mapu `out` objavljujete na drugom statičkom hostingu.
-4. Odaberite **Deploy**. Vercel Web Analytics i Speed Insights ostavite isključene kako bi izjava o privatnosti odgovarala radu stranice.
+2. Odaberite **Next.js** kao **Framework Preset** i zadržite zadane postavke za build i izlaznu mapu, kako bi Vercel objavio API rutu kao funkciju.
+3. Vercelova varijabla `VERCEL_PROJECT_PRODUCTION_URL` služi za kanonski URL i Open Graph. Ako želite izričito odrediti javnu adresu, postavite `SITE_URL` na puni HTTPS URL.
+4. U **Environment Variables** postavite WhatsApp varijable iz sljedećeg odjeljka za okruženje **Production**, pa odaberite **Deploy**. Vercel Web Analytics i Speed Insights ostavite isključene kako bi izjava o privatnosti odgovarala radu stranice.
 
-Projektu za rad nisu potrebni API ključevi ni plaćene integracije. Vercelov besplatni paket Hobby predviđen je za osobnu nekomercijalnu upotrebu. [Dokumentacija za Next.js na Vercelu](https://vercel.com/docs/frameworks/full-stack/nextjs) · [Vercelovi uvjeti korištenja paketa Hobby](https://vercel.com/docs/plans/hobby)
+Vercelov besplatni paket Hobby predviđen je za osobnu nekomercijalnu upotrebu. [Dokumentacija za Next.js na Vercelu](https://vercel.com/docs/frameworks/full-stack/nextjs) · [Vercelovi uvjeti korištenja paketa Hobby](https://vercel.com/docs/plans/hobby)
+
+## WhatsApp Cloud API
+
+Za lokalni rad webhooka kopirajte `.env.example` u `.env.local` i unesite stvarne vrijednosti. Varijable ostaju na serveru. Početna stranica i produkcijski build rade i bez tih vrijednosti.
+
+| Varijabla | Vrijednost |
+| --- | --- |
+| `WHATSAPP_VERIFY_TOKEN` | Nasumičan niz koji sami odaberete i unesete i u polje **Verify token** u Meti. |
+| `WHATSAPP_ACCESS_TOKEN` | Metin pristupni token s dopuštenjem `whatsapp_business_messaging` za slanje poruka. |
+| `WHATSAPP_PHONE_NUMBER_ID` | Metin **Phone number ID** koji pripada WhatsApp poslovnom broju. |
+| `WHATSAPP_APP_SECRET` | Tajni ključ Meta aplikacije iz **App settings → Basic**, koji služi za provjeru potpisa dolaznih dojava. |
+
+U WhatsApp postavkama Meta aplikacije postavite **Callback URL** na `https://vasa-domena.example/api/webhooks/whatsapp` uz svoju produkcijsku domenu. Unesite isti **Verify token** kao u `WHATSAPP_VERIFY_TOKEN` i pretplatite se na polje `messages`. Pošaljite tekstualnu poruku na poslovni broj da provjerite automatski testni odgovor. [Metina dokumentacija za verifikaciju i potpis webhooka](https://developers.facebook.com/docs/graph-api/webhooks/getting-started)
+
+Webhook obrađuje prvu poruku iz prve promjene prvog unosa (`entry[0].changes[0]`). Svaki `POST` dobiva odgovor `200`, uključujući nevaljane dojave i pogreške pri slanju. Webhook bilježi pogreške bez tokena, brojeva pošiljatelja i sadržaja poruka.
 
 ## Slika u uvodnoj sekciji
 
