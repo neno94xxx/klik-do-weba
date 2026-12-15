@@ -212,8 +212,10 @@ export default function Home() {
                 primjenjuje se Metina politika privatnosti.
               </p>
               <p>
-                Ako se javite putem WhatsAppa, broj pošiljatelja i sadržaj tekstualne poruke obrađuju
-                se za slanje automatskog odgovora putem usluge Meta WhatsApp Cloud API.
+                Ako se javite putem WhatsAppa, broj pošiljatelja i poruke pohranjuju se u Supabase radi vođenja
+                razgovora. Sadržaj do deset posljednjih poruka može se poslati OpenAI-ju za izradu automatskog
+                odgovora, koji se isporučuje putem usluge Meta WhatsApp Cloud API. Upstash zakazuje provjeru
+                razgovora pomoću identifikatora zapisa i vremena poruke.
               </p>
               <p>Za pitanja o privatnosti pišite na <a href={`mailto:${email}`}>{email}</a>.</p>
             </div>

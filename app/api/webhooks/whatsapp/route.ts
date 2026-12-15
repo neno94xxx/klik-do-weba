@@ -1,19 +1,27 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { Client } from "@upstash/qstash";
 import { type NextRequest, NextResponse } from "next/server";
+import { replyJobUrl } from "../../../../lib/qstash";
+import { getSupabaseServerClient, type ScheduledReply } from "../../../../lib/supabase";
 
 export const runtime = "nodejs";
 
-const testReply = "Hvala na poruci! Ovo je automatski testni odgovor projekta Klik do weba.";
+type MetaMessage = {
+  id?: string;
+  from?: string;
+  to?: string;
+  type?: string;
+  text?: { body?: string };
+};
 
 type WhatsAppWebhookPayload = {
   entry?: {
     changes?: {
       value?: {
-        messages?: {
-          type?: unknown;
-          from?: unknown;
-          text?: { body?: unknown };
-        }[];
+        metadata?: { phone_number_id?: string };
+        messages?: MetaMessage[];
+        message_echoes?: MetaMessage[];
+        smb_message_echoes?: MetaMessage[];
       };
     }[];
   }[];
@@ -25,6 +33,26 @@ function hasValidSignature(body: Buffer, signature: string | null, appSecret: st
 
   const expected = createHmac("sha256", appSecret).update(body).digest();
   return timingSafeEqual(expected, Buffer.from(digest, "hex"));
+}
+
+async function recordMessage(phoneNumberId: string, message: MetaMessage, sender: "customer" | "owner") {
+  const phone = sender === "customer" ? message.from : message.to;
+  if (!message.id || !phone || !message.type || message.type === "edit" || message.type === "revoke") {
+    return null;
+  }
+
+  const content = typeof message.text?.body === "string"
+    ? message.text.body
+    : `[WhatsApp poruka, vrsta ${message.type}]`;
+  const { data, error } = await getSupabaseServerClient().rpc("record_whatsapp_message", {
+    p_phone_number_id: phoneNumberId,
+    p_customer_phone: phone.replace(/^\+/, ""),
+    p_wa_message_id: message.id,
+    p_sender: sender,
+    p_content: content,
+  });
+  if (error) throw new Error(`Upis WhatsApp poruke nije uspio (${error.code}).`);
+  return data;
 }
 
 export function GET(request: NextRequest) {
@@ -64,41 +92,52 @@ export async function POST(request: NextRequest) {
     }
 
     const payload: WhatsAppWebhookPayload | null = JSON.parse(rawBody.toString("utf8"));
-    const message = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
-    if (message?.type !== "text") return acknowledgement;
+    const jobs: ScheduledReply[] = [];
 
-    const sender = message.from;
-    const incomingText = message.text?.body;
-    if (typeof sender !== "string" || !sender || typeof incomingText !== "string") {
-      return acknowledgement;
+    for (const entry of payload?.entry ?? []) {
+      for (const { value } of entry.changes ?? []) {
+        const phoneNumberId = value?.metadata?.phone_number_id;
+        if (!phoneNumberId) continue;
+
+        // Meta names the subscription smb_message_echoes and normally delivers message_echoes.
+        const batches = [
+          { sender: "customer", messages: value.messages ?? [] },
+          { sender: "owner", messages: value.message_echoes ?? value.smb_message_echoes ?? [] },
+        ] as const;
+        for (const { sender, messages } of batches) {
+          for (const message of messages) {
+            try {
+              const job = await recordMessage(phoneNumberId, message, sender);
+              if (job) jobs.push(job);
+            } catch (error) {
+              const errorType = error instanceof Error ? error.name : "nepoznata pogreška";
+              console.error(`[WhatsApp] Upis poruke nije uspio (${errorType}).`);
+            }
+          }
+        }
+      }
     }
 
-    const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-    if (!accessToken || !phoneNumberId) {
-      console.error("[WhatsApp] Nedostaje WHATSAPP_ACCESS_TOKEN ili WHATSAPP_PHONE_NUMBER_ID.");
-      return acknowledgement;
-    }
+    if (jobs.length > 0) {
+      const token = process.env.QSTASH_TOKEN;
+      if (!token) {
+        console.error("[WhatsApp] Nedostaje QSTASH_TOKEN.");
+        return acknowledgement;
+      }
 
-    const response = await fetch(`https://graph.facebook.com/v25.0/${encodeURIComponent(phoneNumberId)}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: sender,
-        type: "text",
-        text: { body: testReply },
-      }),
-      signal: AbortSignal.timeout(5_000),
-    });
-
-    if (!response.ok) {
-      console.error(`[WhatsApp] Meta Graph API vratio je HTTP ${response.status}.`);
+      const qstash = new Client({ token, baseUrl: process.env.QSTASH_URL });
+      for (const { delay, ...body } of jobs) {
+        try {
+          await qstash.publishJSON({ url: replyJobUrl, body, delay, deduplicationId: body.messageId });
+        } catch (error) {
+          const errorType = error instanceof Error ? error.name : "nepoznata pogreška";
+          console.error(`[WhatsApp] QStash nije potvrdio zadatak ${body.messageId} (${errorType}).`);
+        }
+      }
     }
-    await response.body?.cancel();
   } catch (error) {
     const errorType = error instanceof Error ? error.name : "nepoznata pogreška";
-    console.error(`[WhatsApp] Obrada dojave ili slanje odgovora nije uspjelo (${errorType}).`);
+    console.error(`[WhatsApp] Obrada dojave nije uspjela (${errorType}).`);
   }
 
   return acknowledgement;

@@ -18,7 +18,7 @@ Otvorite [http://localhost:3000](http://localhost:3000). `npm run typecheck` pro
 1. Pošaljite sadržaj projekta u Git repozitorij i u Vercelu odaberite **Add New → Project** pa uvezite repozitorij.
 2. Odaberite **Next.js** kao **Framework Preset** i zadržite zadane postavke za build i izlaznu mapu, kako bi Vercel objavio API rutu kao funkciju.
 3. Vercelova varijabla `VERCEL_PROJECT_PRODUCTION_URL` služi za kanonski URL i Open Graph. Ako želite izričito odrediti javnu adresu, postavite `SITE_URL` na puni HTTPS URL.
-4. U **Environment Variables** postavite WhatsApp varijable iz sljedećeg odjeljka za okruženje **Production**, pa odaberite **Deploy**. Vercel Web Analytics i Speed Insights ostavite isključene kako bi izjava o privatnosti odgovarala radu stranice.
+4. Primijenite Supabase migraciju i postavite varijable iz `.env.example` u **Environment Variables** za okruženje **Production**. GitHub push na produkcijsku granu pokreće novi Vercel deploy ako je repozitorij povezan s projektom. Vercel Web Analytics i Speed Insights ostavite isključene kako bi izjava o privatnosti odgovarala radu stranice.
 
 Vercelov besplatni paket Hobby predviđen je za osobnu nekomercijalnu upotrebu. [Dokumentacija za Next.js na Vercelu](https://vercel.com/docs/frameworks/full-stack/nextjs) · [Vercelovi uvjeti korištenja paketa Hobby](https://vercel.com/docs/plans/hobby)
 
@@ -29,13 +29,18 @@ Za lokalni rad webhooka kopirajte `.env.example` u `.env.local` i unesite stvarn
 | Varijabla | Vrijednost |
 | --- | --- |
 | `WHATSAPP_VERIFY_TOKEN` | Nasumičan niz koji sami odaberete i unesete i u polje **Verify token** u Meti. |
-| `WHATSAPP_ACCESS_TOKEN` | Metin pristupni token s dopuštenjem `whatsapp_business_messaging` za slanje poruka. |
-| `WHATSAPP_PHONE_NUMBER_ID` | Metin **Phone number ID** koji pripada WhatsApp poslovnom broju. |
+| `WHATSAPP_ACCESS_TOKEN` | Rezervni Metin token s dopuštenjem `whatsapp_business_messaging` kad klijent nema `tenants.access_token`. |
 | `WHATSAPP_APP_SECRET` | Tajni ključ Meta aplikacije iz **App settings → Basic**, koji služi za provjeru potpisa dolaznih dojava. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | URL Supabase projekta i serverski ključ `service_role`. |
+| `QSTASH_URL`, `QSTASH_TOKEN` | URL i token za zakazivanje. Standardni URL je `https://qstash.upstash.io`. |
+| `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Trenutni i sljedeći ključ za provjeru QStash potpisa. |
+| `OPENAI_API_KEY` | Serverski OpenAI API ključ za `gpt-4o-mini`. |
 
-U WhatsApp postavkama Meta aplikacije postavite **Callback URL** na `https://vasa-domena.example/api/webhooks/whatsapp` uz svoju produkcijsku domenu. Unesite isti **Verify token** kao u `WHATSAPP_VERIFY_TOKEN` i pretplatite se na polje `messages`. Pošaljite tekstualnu poruku na poslovni broj da provjerite automatski testni odgovor. [Metina dokumentacija za verifikaciju i potpis webhooka](https://developers.facebook.com/docs/graph-api/webhooks/getting-started)
+Primijenite [Supabase migraciju](supabase/migrations/20261215000000_whatsapp_replies.sql) na ciljni projekt. Ako tablice već postoje, provjerite njihove tipove i nazive stupaca prema migraciji. Dodajte aktivan zapis u `tenants` s Metinim `phone_number_id` za poslovni broj, `system_prompt` i `knowledge_base`. `ai_delay_seconds` određuje odgodu po klijentu, sa zadanih 300 sekundi.
 
-Webhook obrađuje prvu poruku iz prve promjene prvog unosa (`entry[0].changes[0]`). Svaki `POST` dobiva odgovor `200`, uključujući nevaljane dojave i pogreške pri slanju. Webhook bilježi pogreške bez tokena, brojeva pošiljatelja i sadržaja poruka.
+U WhatsApp postavkama Meta aplikacije postavite **Callback URL** na `https://www.klikdoweba.eu/api/webhooks/whatsapp`. Unesite `WHATSAPP_VERIFY_TOKEN` u **Verify token** i pretplatite se na `messages`. Za brojeve s uključenim Coexistenceom pretplatite se i na `smb_message_echoes` kako bi se odgovori s mobitela upisivali u razgovor. [Verifikacija Metina webhooka](https://developers.facebook.com/docs/graph-api/webhooks/getting-started) · [Dojave Coexistencea](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/smb_message_echoes)
+
+Webhook potvrđuje svaki Meta `POST` s HTTP `200`. Potpisani QStash zadatak stiže na `https://www.klikdoweba.eu/api/jobs/check-reply`. Provjerava stanje razgovora prije generiranja i neposredno prije slanja. Zaustavlja se ako je AI pauziran, kupac je poslao noviju poruku ili je odgovor već poslan. QStash dobiva HTTP `503` za pogreške obrade. Kada ishod slanja Meti nije poznat, zapis rezervacije ostaje u bazi kako ponovljeni zadatak ne bi poslao drugi odgovor. [QStash provjera potpisa](https://upstash.com/docs/qstash/howto/signature)
 
 ## Slika u uvodnoj sekciji
 
