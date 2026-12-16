@@ -29,14 +29,16 @@ Za lokalni rad webhooka kopirajte `.env.example` u `.env.local` i unesite stvarn
 | Varijabla | Vrijednost |
 | --- | --- |
 | `WHATSAPP_VERIFY_TOKEN` | Nasumičan niz koji sami odaberete i unesete i u polje **Verify token** u Meti. |
-| `WHATSAPP_ACCESS_TOKEN` | Rezervni Metin token s dopuštenjem `whatsapp_business_messaging` kad klijent nema `tenants.access_token`. |
+| `WHATSAPP_ACCESS_TOKEN` | Rezervni Metin token s dopuštenjem `whatsapp_business_messaging` kad klijent nema `tenants.whatsapp_access_token`. |
 | `WHATSAPP_APP_SECRET` | Tajni ključ Meta aplikacije iz **App settings → Basic**, koji služi za provjeru potpisa dolaznih dojava. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | URL Supabase projekta i serverski ključ `service_role`. |
 | `QSTASH_URL`, `QSTASH_TOKEN` | URL i token za zakazivanje. Standardni URL je `https://qstash.upstash.io`. |
 | `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Trenutni i sljedeći ključ za provjeru QStash potpisa. |
 | `OPENAI_API_KEY` | Serverski OpenAI API ključ za `gpt-4o-mini`. |
 
-Primijenite [Supabase migraciju](supabase/migrations/20261215000000_whatsapp_replies.sql) na ciljni projekt. Ako tablice već postoje, provjerite njihove tipove i nazive stupaca prema migraciji. Dodajte aktivan zapis u `tenants` s Metinim `phone_number_id` za poslovni broj, `system_prompt` i `knowledge_base`. `ai_delay_seconds` određuje odgodu po klijentu, sa zadanih 300 sekundi.
+Na postojećem projektu Klik do weba, koji već ima tablice `tenants`, `conversations` i `messages`, u Supabase SQL Editoru pokrenite cijelu [migraciju za postojeću shemu](supabase/migrations/20261216000000_whatsapp_existing_schema.sql). Za praznu bazu primijenite [početnu migraciju](supabase/migrations/20261215000000_whatsapp_replies.sql) pa migraciju za postojeću shemu.
+
+U tablici `tenants` provjerite da je zapis za poslovni broj aktivan i da `whatsapp_phone_number_id` odgovara Metinu `phone_number_id`. `system_prompt` i `knowledge_base` daju kontekst odgovoru, a `ai_delay_seconds` određuje odgodu po klijentu, sa zadanih 300 sekundi.
 
 U WhatsApp postavkama Meta aplikacije postavite **Callback URL** na `https://www.klikdoweba.eu/api/webhooks/whatsapp`. Unesite `WHATSAPP_VERIFY_TOKEN` u **Verify token** i pretplatite se na `messages`. Za brojeve s uključenim Coexistenceom pretplatite se i na `smb_message_echoes` kako bi se odgovori s mobitela upisivali u razgovor. [Verifikacija Metina webhooka](https://developers.facebook.com/docs/graph-api/webhooks/getting-started) · [Dojave Coexistencea](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/smb_message_echoes)
 

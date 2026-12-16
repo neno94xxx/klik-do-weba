@@ -3,8 +3,8 @@ import type { ReplyJob } from "./qstash";
 
 type Tenant = {
   id: string;
-  phone_number_id: string;
-  access_token: string | null;
+  whatsapp_phone_number_id: string;
+  whatsapp_access_token: string | null;
   is_active: boolean;
   ai_delay_seconds: number | null;
   system_prompt: string;
@@ -18,12 +18,13 @@ type Conversation = {
   ai_paused: boolean;
   last_customer_message_at: string | null;
   last_owner_reply_at: string | null;
+  updated_at: string;
 };
 
 type Message = {
   id: string;
   conversation_id: string;
-  wa_message_id: string;
+  wa_message_id: string | null;
   sender: "customer" | "owner" | "ai";
   content: string;
   created_at: string;

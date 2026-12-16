@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
 
     const [conversationResult, historyResult] = await Promise.all([
       supabase.from("conversations")
-        .select("customer_phone, tenant:tenants(phone_number_id, access_token, system_prompt, knowledge_base)")
+        .select("customer_phone, tenant:tenants(whatsapp_phone_number_id, whatsapp_access_token, system_prompt, knowledge_base)")
         .eq("id", conversationId).maybeSingle(),
       supabase.from("messages").select("sender, content")
         .eq("conversation_id", conversationId)
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     if (!conversationResult.data?.tenant) return skipped("conversation_missing");
 
     const { tenant, customer_phone: customerPhone } = conversationResult.data;
-    const accessToken = tenant.access_token?.trim() || process.env.WHATSAPP_ACCESS_TOKEN;
+    const accessToken = tenant.whatsapp_access_token?.trim() || process.env.WHATSAPP_ACCESS_TOKEN;
     if (!accessToken) throw new Error("Nedostaje pristupni token za WhatsApp.");
 
     const openai = new OpenAI({ timeout: 15_000, maxRetries: 0 });
@@ -96,7 +96,12 @@ export async function POST(request: NextRequest) {
 
     let waMessageId: string;
     try {
-      waMessageId = await sendWhatsAppTextMessage({ phoneNumberId: tenant.phone_number_id, accessToken, to: customerPhone, text });
+      waMessageId = await sendWhatsAppTextMessage({
+        phoneNumberId: tenant.whatsapp_phone_number_id,
+        accessToken,
+        to: customerPhone,
+        text,
+      });
     } catch (error) {
       // Only a definitive rejection can release the send for a QStash retry.
       if (error instanceof WhatsAppSendError && error.status >= 400 && error.status < 500 && error.status !== 408) {
