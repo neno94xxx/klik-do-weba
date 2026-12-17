@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Client } from "@upstash/qstash";
 import { type NextRequest, NextResponse } from "next/server";
-import { replyJobUrl } from "../../../../lib/qstash";
-import { getSupabaseServerClient, type ScheduledReply } from "../../../../lib/supabase";
+import { scheduleWhatsAppReplies, type ScheduledReply } from "../../../../lib/qstash";
+import { recordWhatsAppMessage } from "../../../../lib/supabase";
+import { isAllowedWhatsAppRecipient } from "../../../../lib/whatsapp";
 
 export const runtime = "nodejs";
 
@@ -40,19 +40,18 @@ async function recordMessage(phoneNumberId: string, message: MetaMessage, sender
   if (!message.id || !phone || !message.type || message.type === "edit" || message.type === "revoke") {
     return null;
   }
+  if (sender === "customer" && !isAllowedWhatsAppRecipient(phone)) return null;
 
   const content = typeof message.text?.body === "string"
     ? message.text.body
     : `[WhatsApp poruka, vrsta ${message.type}]`;
-  const { data, error } = await getSupabaseServerClient().rpc("record_whatsapp_message", {
+  return recordWhatsAppMessage({
     p_phone_number_id: phoneNumberId,
     p_customer_phone: phone.replace(/^\+/, ""),
     p_wa_message_id: message.id,
     p_sender: sender,
     p_content: content,
   });
-  if (error) throw new Error(`Upis WhatsApp poruke nije uspio (${error.code}).`);
-  return data;
 }
 
 export function GET(request: NextRequest) {
@@ -118,23 +117,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (jobs.length > 0) {
-      const token = process.env.QSTASH_TOKEN;
-      if (!token) {
-        console.error("[WhatsApp] Nedostaje QSTASH_TOKEN.");
-        return acknowledgement;
-      }
-
-      const qstash = new Client({ token, baseUrl: process.env.QSTASH_URL });
-      for (const { delay, ...body } of jobs) {
-        try {
-          await qstash.publishJSON({ url: replyJobUrl, body, delay, deduplicationId: body.messageId });
-        } catch (error) {
-          const errorType = error instanceof Error ? error.name : "nepoznata pogreška";
-          console.error(`[WhatsApp] QStash nije potvrdio zadatak ${body.messageId} (${errorType}).`);
-        }
-      }
-    }
+    await scheduleWhatsAppReplies(jobs);
   } catch (error) {
     const errorType = error instanceof Error ? error.name : "nepoznata pogreška";
     console.error(`[WhatsApp] Obrada dojave nije uspjela (${errorType}).`);

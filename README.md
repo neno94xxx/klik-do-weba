@@ -42,7 +42,20 @@ U tablici `tenants` provjerite da je zapis za poslovni broj aktivan i da `whatsa
 
 U WhatsApp postavkama Meta aplikacije postavite **Callback URL** na `https://www.klikdoweba.eu/api/webhooks/whatsapp`. Unesite `WHATSAPP_VERIFY_TOKEN` u **Verify token** i pretplatite se na `messages`. Za brojeve s uključenim Coexistenceom pretplatite se i na `smb_message_echoes` kako bi se odgovori s mobitela upisivali u razgovor. [Verifikacija Metina webhooka](https://developers.facebook.com/docs/graph-api/webhooks/getting-started) · [Dojave Coexistencea](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/smb_message_echoes)
 
-Webhook potvrđuje svaki Meta `POST` s HTTP `200`. Potpisani QStash zadatak stiže na `https://www.klikdoweba.eu/api/jobs/check-reply`. Provjerava stanje razgovora prije generiranja i neposredno prije slanja. Zaustavlja se ako je AI pauziran, kupac je poslao noviju poruku ili je odgovor već poslan. QStash dobiva HTTP `503` za pogreške obrade. Kada ishod slanja Meti nije poznat, zapis rezervacije ostaje u bazi kako ponovljeni zadatak ne bi poslao drugi odgovor. [QStash provjera potpisa](https://upstash.com/docs/qstash/howto/signature)
+Webhook potvrđuje svaki Meta `POST` s HTTP `200`. Potpisani QStash zadatak stiže na `https://www.klikdoweba.eu/api/jobs/check-reply`. Provjerava stanje razgovora prije generiranja i neposredno prije slanja. Zaustavlja se ako je AI pauziran, kupac je poslao noviju poruku ili je odgovor već poslan. QStash dobiva HTTP `503` za pogreške obrade. Kada ishod slanja nije poznat, zapis rezervacije ostaje u bazi kako ponovljeni zadatak ne bi poslao drugi odgovor. [QStash provjera potpisa](https://upstash.com/docs/qstash/howto/signature)
+
+## Telnyx WhatsApp Coexistence
+
+| Varijabla | Vrijednost |
+| --- | --- |
+| `TELNYX_API_KEY` | Aktivira slanje kroz Telnyx. Prazna vrijednost ostavlja Meta Graph API kao pružatelja slanja. |
+| `TELNYX_PUBLIC_KEY` | Javni ključ za potpis webhooka, u Base64 formatu iz Telnyx Portala. |
+| `TELNYX_MESSAGING_PROFILE_ID` | ID Telnyx profila za slanje s broja koji nije na Telnyx mreži. |
+| `TEST_WHITELIST_PHONE` | Broj koji smije primiti AI odgovor tijekom testiranja. Uspoređuju se znamenke, pa su `+` i razmaci dopušteni. |
+
+Na **Messaging Profile** dodijeljenom WhatsApp broju postavite webhook na `https://www.klikdoweba.eu/api/webhooks/telnyx`. Taj profil isporučuje dolazne poruke i Coexistence odjeke iz WhatsApp Business aplikacije. U `tenants.whatsapp_phone_number_id` upišite znamenke Telnyx WhatsApp poslovnog broja, primjerice `385998439311`, kako bi ga postojeći Supabase RPC mogao pronaći. [Coexistence webhookovi](https://developers.telnyx.com/docs/messaging/whatsapp/coexistence/webhooks)
+
+Kad postavite `TEST_WHITELIST_PHONE`, Meta i Telnyx webhookovi zapisuju dolazne poruke kupaca samo s tog broja. QStash provjerava isti broj prije poziva OpenAI-ju, uključujući ranije zakazane zadatke. Telnyx webhook bilježi vrstu i smjer događaja nakon provjere potpisa. [Telnyx provjera potpisa](https://developers.telnyx.com/docs/development/api-fundamentals/webhooks/receiving-webhooks)
 
 ## Slika u uvodnoj sekciji
 

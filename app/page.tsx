@@ -214,7 +214,7 @@ export default function Home() {
               <p>
                 Ako se javite putem WhatsAppa, broj pošiljatelja i poruke pohranjuju se u Supabase radi vođenja
                 razgovora. Sadržaj do deset posljednjih poruka može se poslati OpenAI-ju za izradu automatskog
-                odgovora, koji se isporučuje putem usluge Meta WhatsApp Cloud API. Upstash zakazuje provjeru
+                odgovora, koji se isporučuje putem Meta WhatsApp Cloud API-ja ili Telnyxa. Upstash zakazuje provjeru
                 razgovora pomoću identifikatora zapisa i vremena poruke.
               </p>
               <p>Za pitanja o privatnosti pišite na <a href={`mailto:${email}`}>{email}</a>.</p>

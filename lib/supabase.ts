@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { ReplyJob } from "./qstash";
+import type { ScheduledReply } from "./qstash";
 
 type Tenant = {
   id: string;
@@ -37,8 +37,6 @@ type Table<Row, Relationships = []> = {
   Update: Partial<Row>;
   Relationships: Relationships;
 };
-
-export type ScheduledReply = ReplyJob & { delay: number };
 
 type Database = {
   public: {
@@ -96,4 +94,10 @@ export function getSupabaseServerClient() {
   }
 
   return serverClient;
+}
+
+export async function recordWhatsAppMessage(args: Database["public"]["Functions"]["record_whatsapp_message"]["Args"]) {
+  const { data, error } = await getSupabaseServerClient().rpc("record_whatsapp_message", args);
+  if (error) throw new Error(`Upis WhatsApp poruke nije uspio (${error.code}).`);
+  return data;
 }

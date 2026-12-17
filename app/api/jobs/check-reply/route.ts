@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
 import { replyJobUrl, type ReplyJob } from "../../../../lib/qstash";
 import { getSupabaseServerClient } from "../../../../lib/supabase";
-import { sendWhatsAppTextMessage, WhatsAppSendError } from "../../../../lib/whatsapp";
+import { formatWhatsAppReply, isAllowedWhatsAppRecipient, sendWhatsAppTextMessage, WhatsAppSendError } from "../../../../lib/whatsapp";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -69,8 +69,10 @@ export async function POST(request: NextRequest) {
     if (!conversationResult.data?.tenant) return skipped("conversation_missing");
 
     const { tenant, customer_phone: customerPhone } = conversationResult.data;
-    const accessToken = tenant.whatsapp_access_token?.trim() || process.env.WHATSAPP_ACCESS_TOKEN;
-    if (!accessToken) throw new Error("Nedostaje pristupni token za WhatsApp.");
+    if (!isAllowedWhatsAppRecipient(customerPhone)) return skipped("test_whitelist");
+
+    const accessToken = tenant.whatsapp_access_token?.trim() || process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    if (!accessToken && !process.env.TELNYX_API_KEY?.trim()) throw new Error("Nedostaje pristupni token za WhatsApp.");
 
     const openai = new OpenAI({ timeout: 15_000, maxRetries: 0 });
     const answer = await openai.responses.create({
@@ -84,7 +86,7 @@ export async function POST(request: NextRequest) {
       store: false,
     });
 
-    const text = answer.output_text.trim().slice(0, 4096).toWellFormed();
+    const text = formatWhatsAppReply(answer.output_text);
     if (!text) return skipped("empty_ai_reply");
 
     // The owner or customer can send a message while OpenAI is generating the reply.
@@ -122,7 +124,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ status: "ok" });
   } catch (error) {
-    const detail = error instanceof WhatsAppSendError ? `Meta HTTP ${error.status}`
+    const detail = error instanceof WhatsAppSendError ? error.message
       : error instanceof Error ? error.name : "nepoznata pogreška";
     console.error(`[WhatsApp zadatak] Obrada ${messageId} nije uspjela (${detail}).`);
     return NextResponse.json({ error: "reply_failed" }, { status: 503 });
